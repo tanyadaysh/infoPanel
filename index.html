@@ -58,7 +58,6 @@ body{background:#0e1a2b;color:#eef2f6;font-family:Roboto,Arial,sans-serif;font-s
 #snd{position:fixed;right:2vmin;bottom:2vmin;z-index:20;background:#4a5d73;color:#fff;padding:1.2vmin 2.4vmin;border-radius:2vmin;font-size:2.6vmin}
 #sndtest{display:none;position:fixed;left:2vmin;bottom:2vmin;z-index:20}
 #sndtest button{font-size:2.6vmin;margin-right:1vmin;padding:1vmin 1.6vmin}
-#note{text-align:center;color:#e8c872;font-size:3.6vmin;padding:1vmin}
 </style>
 </head>
 <body>
@@ -95,7 +94,6 @@ body{background:#0e1a2b;color:#eef2f6;font-family:Roboto,Arial,sans-serif;font-s
     <div id="plist"></div>
     <div id="pupd"></div>
   </div>
-  <div id="note"></div>
 </div>
 <div id="snd">Торкніться екрана, щоб увімкнути звук</div>
 <div id="sndtest"><button onclick="initAudio();sound('alarm')">Тривога</button><button onclick="initAudio();sound('clear')">Відбій</button><button onclick="initAudio();sound('poweroff')">Світло вимк.</button><button onclick="initAudio();sound('poweron')">Світло увімк.</button></div>
@@ -108,8 +106,7 @@ var CFG = {
   sound: true,                     // звукові сповіщення (false = вимкнути)
   myPlace: "Дніпро",               // назва міста/району для окремого підсвічування ("" щоб вимкнути)
   regionName: "Дніпропетровська область",
-  lat: 48.4647, lon: 35.0462,
-  note: "Ласкаво просимо!"         // "" щоб сховати
+  lat: 48.4647, lon: 35.0462     // "" щоб сховати
 };
 // =========================
 
@@ -336,8 +333,6 @@ document.addEventListener("click",initAudio,false);
 document.addEventListener("touchend",initAudio,false);
 if(location.hash==="#test"){$("sndtest").style.display="block"}
 
-$("note").innerHTML=CFG.note;
-if(!CFG.note){$("note").style.display="none"}
 tick();weather();alerts();power();
 setInterval(tick,5000);
 setInterval(weather,900000);
