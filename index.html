@@ -6,50 +6,107 @@
 <title>Інформаційна панель</title>
 <style>
 html,body{margin:0;height:100%;overflow:hidden}
-body{background:#14202b;color:#f2efe6;font-family:Roboto,Arial,sans-serif;
-  display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column}
-#alert{-webkit-flex:0 0 auto;flex:0 0 auto;text-align:center;padding:14px 10px;font-size:26px;font-weight:bold;
-  background:#3b4a57;color:#f2efe6}
-#alert.on{background:#d62b2b;color:#fff;-webkit-animation:blink 1s infinite;animation:blink 1s infinite}
-#alert.off{background:#2e8b57;color:#fff}
-@-webkit-keyframes blink{50%{opacity:.55}}
-@keyframes blink{50%{opacity:.55}}
-#main{-webkit-flex:1 1 auto;flex:1 1 auto;display:-webkit-flex;display:flex;
-  -webkit-flex-direction:column;flex-direction:column;-webkit-justify-content:center;justify-content:center;text-align:center}
-#time{font-size:30vw;line-height:1;font-weight:300}
-#date{font-size:6vw;margin-top:2vw;color:#b9c4cc}
-#wx{font-size:7vw;margin-top:5vw}
-#wx small{display:block;font-size:4vw;color:#b9c4cc;margin-top:1vw}
-#note{-webkit-flex:0 0 auto;flex:0 0 auto;padding:12px;text-align:center;font-size:5vw;color:#e8c872}
+body{background:#0e1a2b;color:#eef2f6;font-family:Roboto,Arial,sans-serif;font-size:3vmin}
+#wrap{height:100%;box-sizing:border-box;padding:2.5vmin;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column}
+#date{font-size:3.6vmin;color:#aab7c4;padding:0 1vmin 1.5vmin}
+#cols{-webkit-flex:1;flex:1;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;min-height:0}
+.col{-webkit-flex:1;flex:1;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;min-height:0}
+@media (orientation:landscape){#cols{-webkit-flex-direction:row;flex-direction:row}.col{margin:0 1vmin}}
+.card{background:#182941;border-radius:2.5vmin;padding:2.5vmin 3vmin;margin:1vmin 0}
+#clockbox{-webkit-flex:1;flex:1;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-justify-content:center;justify-content:center;padding:0 1vmin}
+#time{font-size:21vmin;line-height:1;font-weight:300}
+#sun{font-size:3.6vmin;color:#aab7c4;margin-top:1.5vmin}
+#sun span{margin-right:3vmin}
+#alert{text-align:center}
+#aregion{font-size:2.8vmin;color:#aab7c4}
+#atext{font-size:5.2vmin;font-weight:bold;margin:1vmin 0}
+#aupd{font-size:2.8vmin;color:#aab7c4}
+#alert.off{background:#1f6b45}
+#alert.off #aregion,#alert.off #aupd{color:#cfe8da}
+#alert.on{background:#c62828;-webkit-animation:blink 1s infinite;animation:blink 1s infinite}
+#alert.on #aregion,#alert.on #aupd{color:#ffd6d6}
+@-webkit-keyframes blink{50%{opacity:.6}}
+@keyframes blink{50%{opacity:.6}}
+#wcard{background:#2a5f9e;background:-webkit-linear-gradient(135deg,#3a78c0,#24508a);background:linear-gradient(135deg,#3a78c0,#24508a)}
+#wtop{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;-webkit-align-items:center;align-items:center}
+#wtemp{font-size:13vmin;font-weight:300;line-height:1}
+#wsym{font-size:15vmin;line-height:1}
+#wdesc{font-size:4vmin;margin-top:.5vmin}
+#wdet{display:-webkit-flex;display:flex;margin-top:2vmin;font-size:3.2vmin}
+#wdet div{-webkit-flex:1;flex:1}
+#wdet small{display:block;font-size:2.4vmin;color:#d2e3f6}
+.fc{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center;padding:1.2vmin 0;font-size:3.8vmin}
+.fc b{-webkit-flex:1;flex:1;font-weight:normal}
+.fc i{font-style:normal;width:7vmin;text-align:center;font-size:4.6vmin}
+.fc em{font-style:normal;width:11vmin;text-align:right}
+.fc em.lo{color:#8fa3b8}
+#note{text-align:center;color:#e8c872;font-size:3.6vmin;padding:1vmin}
 </style>
 </head>
 <body>
-<div id="alert">Перевірка тривоги…</div>
-<div id="main">
-  <div id="time">--:--</div>
+<div id="wrap">
   <div id="date"></div>
-  <div id="wx">Погода…</div>
+  <div id="cols">
+    <div class="col">
+      <div id="clockbox">
+        <div id="time">--:--</div>
+        <div id="sun"></div>
+      </div>
+      <div id="alert" class="card">
+        <div id="aregion"></div>
+        <div id="atext">Перевірка тривоги…</div>
+        <div id="aupd"></div>
+      </div>
+    </div>
+    <div class="col">
+      <div id="wcard" class="card">
+        <div id="wtop">
+          <div><div id="wtemp">--</div><div id="wdesc">Погода…</div></div>
+          <div id="wsym"></div>
+        </div>
+        <div id="wdet"></div>
+      </div>
+      <div id="fc" class="card"></div>
+    </div>
+  </div>
+  <div id="note"></div>
 </div>
-<div id="note"></div>
 
 <script>
 // ===== НАЛАШТУВАННЯ =====
 var CFG = {
-  alertsToken: "",          // токен з alerts.in.ua (безкоштовно, за заявкою)
-  regionUid: 9,             // 9 = Дніпропетровська область (перевір у документації API)
+  alertsToken: "",                 // токен alerts.in.ua (не вписуй у публічний репозиторій!)
+  regionUid: 9,                    // 9 = Дніпропетровська область (звір з документацією API)
+  regionName: "Дніпропетровська область",
   lat: 48.4647, lon: 35.0462,
-  note: "Ласкаво просимо!"  // текст оголошення; залиш "" щоб сховати
+  note: "Ласкаво просимо!"         // "" щоб сховати
 };
 // =========================
 
-var DAYS = ["неділя","понеділок","вівторок","середа","четвер","пʼятниця","субота"];
-var MONTHS = ["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
-var WCODE = {0:"ясно",1:"переважно ясно",2:"мінлива хмарність",3:"хмарно",45:"туман",48:"туман",
-  51:"мряка",53:"мряка",55:"мряка",61:"дощ",63:"дощ",65:"сильний дощ",71:"сніг",73:"сніг",75:"сильний сніг",
-  80:"злива",81:"злива",82:"сильна злива",95:"гроза",96:"гроза з градом",99:"гроза з градом"};
+var DAYS=["неділя","понеділок","вівторок","середа","четвер","пʼятниця","субота"];
+var MONTHS=["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
+var WTXT={0:"Ясно",1:"Переважно ясно",2:"Мінлива хмарність",3:"Хмарно",45:"Туман",48:"Туман",51:"Мряка",53:"Мряка",55:"Мряка",
+  61:"Дощ",63:"Дощ",65:"Сильний дощ",71:"Сніг",73:"Сніг",75:"Сильний сніг",80:"Злива",81:"Злива",82:"Сильна злива",95:"Гроза",96:"Гроза з градом",99:"Гроза з градом"};
 
 function $(id){return document.getElementById(id)}
 function two(n){return n<10?"0"+n:""+n}
+function deg(n){n=Math.round(n);return (n>0?"+":n<0?"\u2212":"")+Math.abs(n)+"\u00B0"}
+function sym(c){
+  if(c===0)return "\u2600";
+  if(c===1||c===2)return "\u26C5";
+  if(c===3)return "\u2601";
+  if(c===45||c===48)return "\u224B";
+  if((c>=51&&c<=67)||(c>=80&&c<=82))return "\u2602";
+  if((c>=71&&c<=77)||c===85||c===86)return "\u2744";
+  if(c>=95)return "\u26A1";
+  return "\u2601";
+}
+function dayOf(iso,add){ // назва дня тижня для дати "YYYY-MM-DD"
+  var p=iso.substring(0,10).split("-");
+  var d=new Date(+p[0],+p[1]-1,+p[2]);
+  var n=DAYS[d.getDay()];
+  return n.charAt(0).toUpperCase()+n.substring(1);
+}
 
 function tick(){
   var d=new Date();
@@ -62,41 +119,53 @@ function getJSON(url,headers,cb){
   x.open("GET",url,true);
   x.timeout=15000;
   for(var k in headers){x.setRequestHeader(k,headers[k])}
-  x.onload=function(){
-    if(x.status>=200&&x.status<300){cb(null,x.responseText)}else{cb("HTTP "+x.status)}
-  };
+  x.onload=function(){if(x.status>=200&&x.status<300){cb(null,x.responseText)}else{cb("HTTP "+x.status)}};
   x.onerror=x.ontimeout=function(){cb("network")};
   x.send();
 }
 
 function weather(){
   var url="https://api.open-meteo.com/v1/forecast?latitude="+CFG.lat+"&longitude="+CFG.lon+
-    "&current_weather=true&daily=temperature_2m_max,temperature_2m_min&timezone=auto";
+    "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m"+
+    "&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset"+
+    "&wind_speed_unit=ms&timezone=auto&forecast_days=3";
   getJSON(url,{},function(err,txt){
-    if(err){$("wx").innerHTML="Погода недоступна<small>причина: "+err+"</small>";return}
+    if(err){$("wdesc").innerHTML="Погода недоступна ("+err+")";return}
     try{
-      var j=JSON.parse(txt),c=j.current_weather;
-      var t=Math.round(c.temperature);
-      var desc=WCODE[c.weathercode]||"";
-      var extra="вітер "+Math.round(c.windspeed)+" км/год";
-      if(j.daily&&j.daily.temperature_2m_max&&j.daily.temperature_2m_min){
-        extra="сьогодні від "+Math.round(j.daily.temperature_2m_min[0])+"° до "+Math.round(j.daily.temperature_2m_max[0])+"°, "+extra;
+      var j=JSON.parse(txt),c=j.current,d=j.daily;
+      $("wtemp").innerHTML=deg(c.temperature_2m);
+      $("wsym").innerHTML=sym(c.weather_code);
+      $("wdesc").innerHTML=WTXT[c.weather_code]||"";
+      $("wdet").innerHTML=
+        "<div>"+deg(c.apparent_temperature)+"<small>відчувається</small></div>"+
+        "<div>"+Math.round(c.wind_speed_10m)+" м/с<small>вітер</small></div>"+
+        "<div>"+Math.round(c.relative_humidity_2m)+"%<small>вологість</small></div>";
+      $("sun").innerHTML="<span>\u2191 схід "+d.sunrise[0].substring(11,16)+"</span><span>\u2193 захід "+d.sunset[0].substring(11,16)+"</span>";
+      var h="";
+      for(var i=1;i<3;i++){
+        h+="<div class='fc'><b>"+(i===1?"Завтра":dayOf(d.time[i]))+"</b><i>"+sym(d.weather_code[i])+"</i>"+
+           "<em>"+deg(d.temperature_2m_max[i])+"</em><em class='lo'>"+deg(d.temperature_2m_min[i])+"</em></div>";
       }
-      $("wx").innerHTML=t+"°C, "+desc+"<small>"+extra+"</small>";
-    }catch(e){$("wx").innerHTML="Погода недоступна<small>помилка: "+e.message+"</small>"}
+      $("fc").innerHTML=h;
+    }catch(e){$("wdesc").innerHTML="Помилка даних: "+e.message}
   });
 }
 
+function setAlert(cls,text,upd){
+  $("alert").className="card "+cls;
+  $("atext").innerHTML=text;
+  $("aupd").innerHTML=upd||"";
+}
 function alerts(){
-  var el=$("alert");
-  if(!CFG.alertsToken){el.className="";el.innerHTML="Тривога: не підключено джерело даних";return}
+  $("aregion").innerHTML=CFG.regionName;
+  if(!CFG.alertsToken){setAlert("","Тривога: не підключено джерело даних","");return}
   var url="https://api.alerts.in.ua/v1/iot/active_air_raid_alerts/"+CFG.regionUid+".json";
   getJSON(url,{"Authorization":"Bearer "+CFG.alertsToken},function(err,txt){
-    if(err){el.className="";el.innerHTML="Немає звʼязку з сервісом тривог";return}
-    var s=txt.replace(/[^A-Za-z]/g,"");
-    if(s==="A"||s==="P"){el.className="on";el.innerHTML="ПОВІТРЯНА ТРИВОГА — прямуйте в укриття"}
-    else if(s==="N"){el.className="off";el.innerHTML="Відбій. Тривоги немає"}
-    else{el.className="";el.innerHTML="Невідома відповідь сервісу"}
+    if(err){setAlert("","Немає звʼязку з сервісом тривог","");return}
+    var s=txt.replace(/[^A-Za-z]/g,""),d=new Date(),t="оновлено о "+two(d.getHours())+":"+two(d.getMinutes());
+    if(s==="A"||s==="P"){setAlert("on","ПОВІТРЯНА ТРИВОГА — в укриття",t)}
+    else if(s==="N"){setAlert("off","Тривоги немає",t)}
+    else{setAlert("","Невідома відповідь сервісу","")}
   });
 }
 
@@ -104,8 +173,8 @@ $("note").innerHTML=CFG.note;
 if(!CFG.note){$("note").style.display="none"}
 tick();weather();alerts();
 setInterval(tick,5000);
-setInterval(weather,900000);   // кожні 15 хв
-setInterval(alerts,30000);     // кожні 30 с
+setInterval(weather,900000);
+setInterval(alerts,30000);
 </script>
 </body>
 </html>
