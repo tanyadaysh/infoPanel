@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Інформаційна панель</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:#14202b;color:#f2efe6;font-family:Roboto,Arial,sans-serif;
+  display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column}
+#alert{-webkit-flex:0 0 auto;flex:0 0 auto;text-align:center;padding:14px 10px;font-size:26px;font-weight:bold;
+  background:#3b4a57;color:#f2efe6}
+#alert.on{background:#d62b2b;color:#fff;-webkit-animation:blink 1s infinite;animation:blink 1s infinite}
+#alert.off{background:#2e8b57;color:#fff}
+@-webkit-keyframes blink{50%{opacity:.55}}
+@keyframes blink{50%{opacity:.55}}
+#main{-webkit-flex:1 1 auto;flex:1 1 auto;display:-webkit-flex;display:flex;
+  -webkit-flex-direction:column;flex-direction:column;-webkit-justify-content:center;justify-content:center;text-align:center}
+#time{font-size:30vw;line-height:1;font-weight:300}
+#date{font-size:6vw;margin-top:2vw;color:#b9c4cc}
+#wx{font-size:7vw;margin-top:5vw}
+#wx small{display:block;font-size:4vw;color:#b9c4cc;margin-top:1vw}
+#note{-webkit-flex:0 0 auto;flex:0 0 auto;padding:12px;text-align:center;font-size:5vw;color:#e8c872}
+</style>
+</head>
+<body>
+<div id="alert">Перевірка тривоги…</div>
+<div id="main">
+  <div id="time">--:--</div>
+  <div id="date"></div>
+  <div id="wx">Погода…</div>
+</div>
+<div id="note"></div>
+
+<script>
+// ===== НАЛАШТУВАННЯ =====
+var CFG = {
+  alertsToken: "",          // токен з alerts.in.ua (безкоштовно, за заявкою)
+  regionUid: 9,             // 9 = Дніпропетровська область (перевір у документації API)
+  lat: 48.4647, lon: 35.0462,
+  note: "Ласкаво просимо!"  // текст оголошення; залиш "" щоб сховати
+};
+// =========================
+
+var DAYS = ["неділя","понеділок","вівторок","середа","четвер","пʼятниця","субота"];
+var MONTHS = ["січня","лютого","березня","квітня","травня","червня","липня","серпня","вересня","жовтня","листопада","грудня"];
+var WCODE = {0:"ясно",1:"переважно ясно",2:"мінлива хмарність",3:"хмарно",45:"туман",48:"туман",
+  51:"мряка",53:"мряка",55:"мряка",61:"дощ",63:"дощ",65:"сильний дощ",71:"сніг",73:"сніг",75:"сильний сніг",
+  80:"злива",81:"злива",82:"сильна злива",95:"гроза",96:"гроза з градом",99:"гроза з градом"};
+
+function $(id){return document.getElementById(id)}
+function two(n){return n<10?"0"+n:""+n}
+
+function tick(){
+  var d=new Date();
+  $("time").innerHTML=two(d.getHours())+":"+two(d.getMinutes());
+  $("date").innerHTML=DAYS[d.getDay()]+", "+d.getDate()+" "+MONTHS[d.getMonth()];
+}
+
+function getJSON(url,headers,cb){
+  var x=new XMLHttpRequest();
+  x.open("GET",url,true);
+  x.timeout=15000;
+  for(var k in headers){x.setRequestHeader(k,headers[k])}
+  x.onload=function(){
+    if(x.status>=200&&x.status<300){cb(null,x.responseText)}else{cb("HTTP "+x.status)}
+  };
+  x.onerror=x.ontimeout=function(){cb("network")};
+  x.send();
+}
+
+function weather(){
+  var url="https://api.open-meteo.com/v1/forecast?latitude="+CFG.lat+"&longitude="+CFG.lon+
+    "&current_weather=true&daily=temperature_2m_max,temperature_2m_min&timezone=auto";
+  getJSON(url,{},function(err,txt){
+    if(err){$("wx").innerHTML="Погода недоступна<small>причина: "+err+"</small>";return}
+    try{
+      var j=JSON.parse(txt),c=j.current_weather;
+      var t=Math.round(c.temperature);
+      var desc=WCODE[c.weathercode]||"";
+      var extra="вітер "+Math.round(c.windspeed)+" км/год";
+      if(j.daily&&j.daily.temperature_2m_max&&j.daily.temperature_2m_min){
+        extra="сьогодні від "+Math.round(j.daily.temperature_2m_min[0])+"° до "+Math.round(j.daily.temperature_2m_max[0])+"°, "+extra;
+      }
+      $("wx").innerHTML=t+"°C, "+desc+"<small>"+extra+"</small>";
+    }catch(e){$("wx").innerHTML="Погода недоступна<small>помилка: "+e.message+"</small>"}
+  });
+}
+
+function alerts(){
+  var el=$("alert");
+  if(!CFG.alertsToken){el.className="";el.innerHTML="Тривога: не підключено джерело даних";return}
+  var url="https://api.alerts.in.ua/v1/iot/active_air_raid_alerts/"+CFG.regionUid+".json";
+  getJSON(url,{"Authorization":"Bearer "+CFG.alertsToken},function(err,txt){
+    if(err){el.className="";el.innerHTML="Немає звʼязку з сервісом тривог";return}
+    var s=txt.replace(/[^A-Za-z]/g,"");
+    if(s==="A"||s==="P"){el.className="on";el.innerHTML="ПОВІТРЯНА ТРИВОГА — прямуйте в укриття"}
+    else if(s==="N"){el.className="off";el.innerHTML="Відбій. Тривоги немає"}
+    else{el.className="";el.innerHTML="Невідома відповідь сервісу"}
+  });
+}
+
+$("note").innerHTML=CFG.note;
+if(!CFG.note){$("note").style.display="none"}
+tick();weather();alerts();
+setInterval(tick,5000);
+setInterval(weather,900000);   // кожні 15 хв
+setInterval(alerts,30000);     // кожні 30 с
+</script>
+</body>
+</html>
