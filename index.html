@@ -14,7 +14,7 @@ body{background:#0e1a2b;color:#eef2f6;font-family:Roboto,Arial,sans-serif;font-s
 @media (orientation:landscape){#cols{-webkit-flex-direction:row;flex-direction:row}.col{margin:0 1vmin}}
 .card{background:#182941;border-radius:2.5vmin;padding:2.5vmin 3vmin;margin:1vmin 0}
 #clockbox{-webkit-flex:1;flex:1;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-justify-content:center;justify-content:center;padding:0 1vmin}
-#time{font-size:21vmin;line-height:1;font-weight:300}
+#time{font-size:19vmin;line-height:1;font-weight:300}
 #sun{font-size:3.6vmin;color:#aab7c4;margin-top:1.5vmin}
 #sun span{margin-right:3vmin}
 #alert{text-align:center}
@@ -42,15 +42,22 @@ body{background:#0e1a2b;color:#eef2f6;font-family:Roboto,Arial,sans-serif;font-s
 .fc em{font-style:normal;width:11vmin;text-align:right}
 .fc em.lo{color:#8fa3b8}
 #power{display:none;margin:1vmin 0}
-#ptext{font-size:3.8vmin;margin-bottom:1.5vmin}
+#ptext{font-size:3.8vmin;margin-bottom:1.2vmin}
 #ptext.off{color:#ff9a9a}
 #ptext.on{color:#9be3b8}
-#pbar{position:relative;height:5vmin;background:#2e8b57;border-radius:1vmin;overflow:hidden}
+#pbar{position:relative;height:6.5vmin;background:#2e8b57;border-radius:1vmin;overflow:hidden}
 #pbar .seg{position:absolute;top:0;bottom:0;background:#d62b2b}
 #pbar .seg.p{background:#e0a030}
-#pnow{position:absolute;top:0;bottom:0;width:.8vmin;background:#fff;z-index:2}
-#pscale{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;font-size:2.4vmin;color:#aab7c4;margin-top:.8vmin}
-#pupd{font-size:2.4vmin;color:#aab7c4;margin-top:.5vmin}
+#pbar .seg span{display:block;text-align:center;line-height:6.5vmin;font-size:2.7vmin;font-weight:bold;color:#fff;white-space:nowrap}
+#pnow{position:absolute;top:0;bottom:0;width:1vmin;margin-left:-.5vmin;background:#fff;z-index:2}
+#pscale{position:relative;height:3.6vmin;margin-top:.6vmin;font-size:2.6vmin;color:#aab7c4}
+#pscale span{position:absolute;top:0;-webkit-transform:translateX(-50%);transform:translateX(-50%)}
+#plist{font-size:2.9vmin;line-height:1.35;color:#eef2f6;margin-top:.6vmin}
+#plist b{font-weight:normal;color:#aab7c4}
+#pupd{font-size:2.3vmin;color:#aab7c4;margin-top:.6vmin}
+#snd{position:fixed;right:2vmin;bottom:2vmin;z-index:20;background:#4a5d73;color:#fff;padding:1.2vmin 2.4vmin;border-radius:2vmin;font-size:2.6vmin}
+#sndtest{display:none;position:fixed;left:2vmin;bottom:2vmin;z-index:20}
+#sndtest button{font-size:2.6vmin;margin-right:1vmin;padding:1vmin 1.6vmin}
 #note{text-align:center;color:#e8c872;font-size:3.6vmin;padding:1vmin}
 </style>
 </head>
@@ -84,17 +91,21 @@ body{background:#0e1a2b;color:#eef2f6;font-family:Roboto,Arial,sans-serif;font-s
   <div id="power" class="card">
     <div id="ptext"></div>
     <div id="pbar"><div id="pnow"></div></div>
-    <div id="pscale"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+    <div id="pscale"></div>
+    <div id="plist"></div>
     <div id="pupd"></div>
   </div>
   <div id="note"></div>
 </div>
+<div id="snd">Торкніться екрана, щоб увімкнути звук</div>
+<div id="sndtest"><button onclick="initAudio();sound('alarm')">Тривога</button><button onclick="initAudio();sound('clear')">Відбій</button><button onclick="initAudio();sound('poweroff')">Світло вимк.</button><button onclick="initAudio();sound('poweron')">Світло увімк.</button></div>
 
 <script>
 // ===== НАЛАШТУВАННЯ =====
 var CFG = {
   alertsUrl: "",                   // адреса вашого Cloudflare Worker (https://....workers.dev)
   scheduleUrl: "https://office-panel.tanyadaysh.workers.dev/schedule",                 // адреса Worker + "/schedule" ("" щоб сховати графік світла)
+  sound: true,                     // звукові сповіщення (false = вимкнути)
   myPlace: "Дніпро",               // назва міста/району для окремого підсвічування ("" щоб вимкнути)
   regionName: "Дніпропетровська область",
   lat: 48.4647, lon: 35.0462,
@@ -193,6 +204,9 @@ function alerts(){
     if(j.error||!j.alerts){setAlert("","Сервіс тривог не відповів","","");return}
     var upd="оновлено о "+hhmm(new Date()),air=[],other=[],i,a;
     for(i=0;i<j.alerts.length;i++){a=j.alerts[i];if(a.type==="air_raid"){air.push(a)}else if(OTHER[a.type]){other.push(OTHER[a.type])}}
+    var isAir=air.length>0;
+    if(prevAir!==null&&isAir!==prevAir){sound(isAir?"alarm":"clear")}
+    prevAir=isAir;
     if(air.length){
       var wide=false,names=[],mine=false,first=null,t;
       for(i=0;i<air.length;i++){
@@ -218,8 +232,9 @@ function alerts(){
   });
 }
 
-var powerData=null;
+var powerData=null,prevAir=null,prevOff=null;
 function mm(n){n=((n%1440)+1440)%1440;return two(Math.floor(n/60))+":"+two(n%60)}
+function tm(n){return n>=1440?"24:00":mm(n)}
 function mergeDef(list){
   var out=[],i,c,l;
   for(i=0;i<list.length;i++){
@@ -228,7 +243,14 @@ function mergeDef(list){
   }
   return out;
 }
-function showBar(on){$("pbar").style.display=on?"block":"none";$("pscale").style.display=on?"-webkit-flex":"none";if(on){$("pscale").style.display="flex"}}
+function defsOf(day,off){
+  var r=[],i,s;
+  if(!day||day.status!=="ScheduleApplies")return r;
+  for(i=0;i<day.slots.length;i++){s=day.slots[i];if(s.t==="Definite"){r.push({s:s.s+off,e:s.e+off})}}
+  return mergeDef(r);
+}
+function listTxt(a){var r=[],i;for(i=0;i<a.length;i++){r.push(tm(a[i].s)+"\u2013"+tm(a[i].e))}return r.join(", ")}
+function showBar(on){$("pbar").style.display=on?"block":"none";$("pscale").style.display=on?"block":"none";$("plist").style.display=on?"block":"none"}
 function renderPower(){
   var el=$("power");
   if(!CFG.scheduleUrl){el.style.display="none";return}
@@ -237,30 +259,36 @@ function renderPower(){
   if(!d){t.className="";t.innerHTML="Графік відключень недоступний";showBar(false);$("pupd").innerHTML="";return}
   var today=d.today,tom=d.tomorrow;
   if(!today||today.status!=="ScheduleApplies"){t.className="";t.innerHTML="Графік на сьогодні ще не опубліковано";showBar(false);$("pupd").innerHTML="";return}
-  var now=new Date(),m=now.getHours()*60+now.getMinutes(),i,s,segs="",defs=[],cur=null,nxt=null;
+  var now=new Date(),m=now.getHours()*60+now.getMinutes(),i,s,w,lab,segs="",cur=null,nxt=null;
+  var tomKnown=tom&&tom.status==="ScheduleApplies";
+  var dT=defsOf(today,0),dM=defsOf(tom,0),all=mergeDef(dT.concat(defsOf(tom,1440)));
   for(i=0;i<today.slots.length;i++){
     s=today.slots[i];
     if(s.t!=="NotPlanned"){
-      segs+="<div class='seg"+(s.t==="Definite"?"":" p")+"' style='left:"+(s.s/14.4)+"%;width:"+((s.e-s.s)/14.4)+"%'></div>";
+      w=(s.e-s.s)/14.4;
+      lab=w>=13?tm(s.s)+"\u2013"+tm(s.e):"";
+      segs+="<div class='seg"+(s.t==="Definite"?"":" p")+"' style='left:"+(s.s/14.4)+"%;width:"+w+"%'><span>"+lab+"</span></div>";
     }
-    if(s.t==="Definite"){defs.push({s:s.s,e:s.e})}
   }
-  var tomKnown=tom&&tom.status==="ScheduleApplies";
-  if(tomKnown){for(i=0;i<tom.slots.length;i++){s=tom.slots[i];if(s.t==="Definite"){defs.push({s:s.s+1440,e:s.e+1440})}}}
-  defs=mergeDef(defs);
-  for(i=0;i<defs.length;i++){
-    if(defs[i].s<=m&&m<defs[i].e){cur=defs[i];break}
-    if(defs[i].s>m&&!nxt){nxt=defs[i]}
+  for(i=0;i<all.length;i++){
+    if(all[i].s<=m&&m<all[i].e){cur=all[i];break}
+    if(all[i].s>m&&!nxt){nxt=all[i]}
   }
+  var isOff=!!cur;
+  if(prevOff!==null&&isOff!==prevOff){sound(isOff?"poweroff":"poweron")}
+  prevOff=isOff;
   if(cur){t.className="off";t.innerHTML="Світла немає за графіком до "+mm(cur.e)+(cur.e>=1440?" (завтра)":"")}
   else if(nxt){t.className="on";t.innerHTML="Світло є. Наступне відключення о "+mm(nxt.s)+(nxt.s>=1440?" (завтра)":"")}
-  else{t.className="on";t.innerHTML="Світло є. Відключень за графіком більше немає"+(tomKnown?"":"<br><small>графік на завтра ще не опубліковано</small>")}
-  var bar=$("pbar");
-  bar.innerHTML=segs+"<div id='pnow' style='left:"+(m/14.4)+"%'></div>";
+  else{t.className="on";t.innerHTML="Світло є. Відключень за графіком більше немає"}
+  $("pbar").innerHTML=segs+"<div id='pnow' style='left:"+(m/14.4)+"%'></div>";
+  var sc="",h;
+  for(h=0;h<=24;h+=3){sc+="<span style='left:"+(h*100/24)+"%"+(h===0?";-webkit-transform:none;transform:none":"")+(h===24?";-webkit-transform:translateX(-100%);transform:translateX(-100%)":"")+"'>"+h+"</span>"}
+  $("pscale").innerHTML=sc;
+  $("plist").innerHTML="<b>Сьогодні без світла:</b> "+(dT.length?listTxt(dT):"відключень немає")+"<br><b>Завтра:</b> "+(tomKnown?(dM.length?listTxt(dM):"відключень немає"):"графік ще не опубліковано");
   showBar(true);
   var u="",up=d.updated?new Date(d.updated):null;
   if(up&&!isNaN(up.getTime())){
-    u="графік оновлено "+hhmm(up)+" · лише за графіком, фактично може відрізнятись";
+    u="Графік оновлено "+hhmm(up)+". Лише за графіком, фактично може відрізнятись";
     if(new Date().getTime()-up.getTime()>86400000){u="Дані застаріли (оновлено "+stamp(up)+")"}
   }
   $("pupd").innerHTML=u;
@@ -274,6 +302,40 @@ function power(){
   });
 }
 
+var AC=null,soundOn=false;
+function initAudio(){
+  if(!CFG.sound)return;
+  try{
+    var C=window.AudioContext||window.webkitAudioContext;
+    if(!C)return;
+    if(!AC){AC=new C()}
+    if(AC.resume){AC.resume()}
+    if(!soundOn){soundOn=true;$("snd").style.display="none";beep(660,0,0.12,0.3)}
+  }catch(e){}
+}
+function beep(freq,start,dur,vol,type){
+  if(!AC||!soundOn)return;
+  var o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+start;
+  o.type=type||"sine";o.frequency.value=freq;
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(vol||0.5,t+0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+  o.connect(g);g.connect(AC.destination);
+  o.start(t);o.stop(t+dur+0.05);
+}
+function sound(kind){
+  if(!CFG.sound||!soundOn)return;
+  var i;
+  if(kind==="alarm"){for(i=0;i<4;i++){beep(880,i,0.45,0.8,"square");beep(660,i+0.5,0.45,0.8,"square")}}
+  else if(kind==="clear"){beep(523,0,0.3,0.6);beep(659,0.35,0.3,0.6);beep(784,0.7,0.6,0.6)}
+  else if(kind==="poweroff"){beep(600,0,0.35,0.7,"triangle");beep(400,0.45,0.6,0.7,"triangle")}
+  else if(kind==="poweron"){beep(400,0,0.35,0.7,"triangle");beep(600,0.45,0.6,0.7,"triangle")}
+}
+if(!CFG.sound){$("snd").style.display="none"}
+document.addEventListener("click",initAudio,false);
+document.addEventListener("touchend",initAudio,false);
+if(location.hash==="#test"){$("sndtest").style.display="block"}
+
 $("note").innerHTML=CFG.note;
 if(!CFG.note){$("note").style.display="none"}
 tick();weather();alerts();power();
@@ -281,7 +343,7 @@ setInterval(tick,5000);
 setInterval(weather,900000);
 setInterval(alerts,60000);
 setInterval(power,600000);
-setInterval(renderPower,60000);
+setInterval(renderPower,15000);
 </script>
 </body>
 </html>
