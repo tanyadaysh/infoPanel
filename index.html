@@ -20,6 +20,7 @@ body{background:#0e1a2b;color:#eef2f6;font-family:Roboto,Arial,sans-serif;font-s
 #alert{text-align:center}
 #aregion{font-size:2.8vmin;color:#aab7c4}
 #atext{font-size:5.2vmin;font-weight:bold;margin:1vmin 0}
+#adetail{font-size:3.2vmin;margin:0 0 1vmin;line-height:1.3}
 #aupd{font-size:2.8vmin;color:#aab7c4}
 #alert.off{background:#1f6b45}
 #alert.off #aregion,#alert.off #aupd{color:#cfe8da}
@@ -40,6 +41,16 @@ body{background:#0e1a2b;color:#eef2f6;font-family:Roboto,Arial,sans-serif;font-s
 .fc i{font-style:normal;width:7vmin;text-align:center;font-size:4.6vmin}
 .fc em{font-style:normal;width:11vmin;text-align:right}
 .fc em.lo{color:#8fa3b8}
+#power{display:none;margin:1vmin 0}
+#ptext{font-size:3.8vmin;margin-bottom:1.5vmin}
+#ptext.off{color:#ff9a9a}
+#ptext.on{color:#9be3b8}
+#pbar{position:relative;height:5vmin;background:#2e8b57;border-radius:1vmin;overflow:hidden}
+#pbar .seg{position:absolute;top:0;bottom:0;background:#d62b2b}
+#pbar .seg.p{background:#e0a030}
+#pnow{position:absolute;top:0;bottom:0;width:.8vmin;background:#fff;z-index:2}
+#pscale{display:-webkit-flex;display:flex;-webkit-justify-content:space-between;justify-content:space-between;font-size:2.4vmin;color:#aab7c4;margin-top:.8vmin}
+#pupd{font-size:2.4vmin;color:#aab7c4;margin-top:.5vmin}
 #note{text-align:center;color:#e8c872;font-size:3.6vmin;padding:1vmin}
 </style>
 </head>
@@ -55,6 +66,7 @@ body{background:#0e1a2b;color:#eef2f6;font-family:Roboto,Arial,sans-serif;font-s
       <div id="alert" class="card">
         <div id="aregion"></div>
         <div id="atext">Перевірка тривоги…</div>
+        <div id="adetail"></div>
         <div id="aupd"></div>
       </div>
     </div>
@@ -69,14 +81,21 @@ body{background:#0e1a2b;color:#eef2f6;font-family:Roboto,Arial,sans-serif;font-s
       <div id="fc" class="card"></div>
     </div>
   </div>
+  <div id="power" class="card">
+    <div id="ptext"></div>
+    <div id="pbar"><div id="pnow"></div></div>
+    <div id="pscale"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+    <div id="pupd"></div>
+  </div>
   <div id="note"></div>
 </div>
 
 <script>
 // ===== НАЛАШТУВАННЯ =====
 var CFG = {
-  alertsToken: "",                 // токен alerts.in.ua (не вписуй у публічний репозиторій!)
-  regionUid: 9,                    // 9 = Дніпропетровська область (звір з документацією API)
+  alertsUrl: "",                   // адреса вашого Cloudflare Worker (https://....workers.dev)
+  scheduleUrl: "",                 // адреса Worker + "/schedule" ("" щоб сховати графік світла)
+  myPlace: "Дніпро",               // назва міста/району для окремого підсвічування ("" щоб вимкнути)
   regionName: "Дніпропетровська область",
   lat: 48.4647, lon: 35.0462,
   note: "Ласкаво просимо!"         // "" щоб сховати
@@ -151,30 +170,118 @@ function weather(){
   });
 }
 
-function setAlert(cls,text,upd){
+var OTHER={chemical:"хімічна загроза",radiation:"радіаційна загроза",nuclear:"ядерна загроза",artillery_shelling:"загроза артобстрілу",urban_fights:"вуличні бої"};
+function hhmm(d){return two(d.getHours())+":"+two(d.getMinutes())}
+function stamp(d){
+  var n=new Date(),same=(d.getDate()===n.getDate()&&d.getMonth()===n.getMonth());
+  return hhmm(d)+(same?"":" ("+d.getDate()+" "+MONTHS[d.getMonth()]+")");
+}
+function store(v){try{if(v===undefined){return JSON.parse(localStorage.getItem("lastAlert")||"null")}localStorage.setItem("lastAlert",JSON.stringify(v))}catch(e){return null}}
+function setAlert(cls,text,detail,upd){
   $("alert").className="card "+cls;
   $("atext").innerHTML=text;
+  $("adetail").innerHTML=detail||"";
   $("aupd").innerHTML=upd||"";
 }
 function alerts(){
   $("aregion").innerHTML=CFG.regionName;
-  if(!CFG.alertsToken){setAlert("","Тривога: не підключено джерело даних","");return}
-  var url="https://api.alerts.in.ua/v1/iot/active_air_raid_alerts/"+CFG.regionUid+".json";
-  getJSON(url,{"Authorization":"Bearer "+CFG.alertsToken},function(err,txt){
-    if(err){setAlert("","Немає звʼязку з сервісом тривог","");return}
-    var s=txt.replace(/[^A-Za-z]/g,""),d=new Date(),t="оновлено о "+two(d.getHours())+":"+two(d.getMinutes());
-    if(s==="A"||s==="P"){setAlert("on","ПОВІТРЯНА ТРИВОГА — в укриття",t)}
-    else if(s==="N"){setAlert("off","Тривоги немає",t)}
-    else{setAlert("","Невідома відповідь сервісу","")}
+  if(!CFG.alertsUrl){setAlert("","Тривога: не підключено джерело даних","","");return}
+  getJSON(CFG.alertsUrl,{},function(err,txt){
+    if(err){setAlert("","Немає звʼязку з сервісом тривог","","");return}
+    var j;
+    try{j=JSON.parse(txt)}catch(e){setAlert("","Невідома відповідь сервісу","","");return}
+    if(j.error||!j.alerts){setAlert("","Сервіс тривог не відповів","","");return}
+    var upd="оновлено о "+hhmm(new Date()),air=[],other=[],i,a;
+    for(i=0;i<j.alerts.length;i++){a=j.alerts[i];if(a.type==="air_raid"){air.push(a)}else if(OTHER[a.type]){other.push(OTHER[a.type])}}
+    if(air.length){
+      var wide=false,names=[],mine=false,first=null,t;
+      for(i=0;i<air.length;i++){
+        a=air[i];
+        if(a.loc==="oblast"){wide=true}else{names.push(a.title)}
+        if(CFG.myPlace&&a.title&&a.title.indexOf(CFG.myPlace)>-1){mine=true}
+        t=new Date(a.started);if(!isNaN(t.getTime())&&(!first||t<first)){first=t}
+      }
+      var det="Рівень: ";
+      if(wide){det+="уся область"}
+      else{det+=names.slice(0,3).join(", ")+(names.length>3?" та ще "+(names.length-3):"")}
+      if(mine&&!wide){det+="<br><b>У зоні тривоги: "+CFG.myPlace+"</b>"}
+      if(first){det+="<br>Початок: "+stamp(first)}
+      if(!store()||!store().active){store({start:first?first.toISOString():new Date().toISOString(),active:true})}
+      setAlert("on","ПОВІТРЯНА ТРИВОГА — в укриття",det,upd);
+    }else{
+      var last=store(),prev="";
+      if(last&&last.active){last={start:last.start,end:new Date().toISOString(),active:false};store(last)}
+      if(last&&last.end){prev="Остання тривога: "+stamp(new Date(last.start))+" – "+stamp(new Date(last.end))}
+      if(other.length){prev+=(prev?"<br>":"")+"Є загроза: "+other.join(", ")}
+      setAlert("off","Тривоги немає",prev,upd);
+    }
+  });
+}
+
+var powerData=null;
+function mm(n){n=((n%1440)+1440)%1440;return two(Math.floor(n/60))+":"+two(n%60)}
+function mergeDef(list){
+  var out=[],i,c,l;
+  for(i=0;i<list.length;i++){
+    c=list[i];l=out.length?out[out.length-1]:null;
+    if(l&&c.s<=l.e){if(c.e>l.e){l.e=c.e}}else{out.push({s:c.s,e:c.e})}
+  }
+  return out;
+}
+function showBar(on){$("pbar").style.display=on?"block":"none";$("pscale").style.display=on?"-webkit-flex":"none";if(on){$("pscale").style.display="flex"}}
+function renderPower(){
+  var el=$("power");
+  if(!CFG.scheduleUrl){el.style.display="none";return}
+  el.style.display="block";
+  var t=$("ptext"),d=powerData;
+  if(!d){t.className="";t.innerHTML="Графік відключень недоступний";showBar(false);$("pupd").innerHTML="";return}
+  var today=d.today,tom=d.tomorrow;
+  if(!today||today.status!=="ScheduleApplies"){t.className="";t.innerHTML="Графік на сьогодні ще не опубліковано";showBar(false);$("pupd").innerHTML="";return}
+  var now=new Date(),m=now.getHours()*60+now.getMinutes(),i,s,segs="",defs=[],cur=null,nxt=null;
+  for(i=0;i<today.slots.length;i++){
+    s=today.slots[i];
+    if(s.t!=="NotPlanned"){
+      segs+="<div class='seg"+(s.t==="Definite"?"":" p")+"' style='left:"+(s.s/14.4)+"%;width:"+((s.e-s.s)/14.4)+"%'></div>";
+    }
+    if(s.t==="Definite"){defs.push({s:s.s,e:s.e})}
+  }
+  var tomKnown=tom&&tom.status==="ScheduleApplies";
+  if(tomKnown){for(i=0;i<tom.slots.length;i++){s=tom.slots[i];if(s.t==="Definite"){defs.push({s:s.s+1440,e:s.e+1440})}}}
+  defs=mergeDef(defs);
+  for(i=0;i<defs.length;i++){
+    if(defs[i].s<=m&&m<defs[i].e){cur=defs[i];break}
+    if(defs[i].s>m&&!nxt){nxt=defs[i]}
+  }
+  if(cur){t.className="off";t.innerHTML="Світла немає за графіком до "+mm(cur.e)+(cur.e>=1440?" (завтра)":"")}
+  else if(nxt){t.className="on";t.innerHTML="Світло є. Наступне відключення о "+mm(nxt.s)+(nxt.s>=1440?" (завтра)":"")}
+  else{t.className="on";t.innerHTML="Світло є. Відключень за графіком більше немає"+(tomKnown?"":"<br><small>графік на завтра ще не опубліковано</small>")}
+  var bar=$("pbar");
+  bar.innerHTML=segs+"<div id='pnow' style='left:"+(m/14.4)+"%'></div>";
+  showBar(true);
+  var u="",up=d.updated?new Date(d.updated):null;
+  if(up&&!isNaN(up.getTime())){
+    u="графік оновлено "+hhmm(up)+" · лише за графіком, фактично може відрізнятись";
+    if(new Date().getTime()-up.getTime()>86400000){u="Дані застаріли (оновлено "+stamp(up)+")"}
+  }
+  $("pupd").innerHTML=u;
+}
+function power(){
+  if(!CFG.scheduleUrl){renderPower();return}
+  getJSON(CFG.scheduleUrl,{},function(err,txt){
+    powerData=null;
+    if(!err){try{var j=JSON.parse(txt);if(j&&!j.error&&j.today){powerData=j}}catch(e){}}
+    renderPower();
   });
 }
 
 $("note").innerHTML=CFG.note;
 if(!CFG.note){$("note").style.display="none"}
-tick();weather();alerts();
+tick();weather();alerts();power();
 setInterval(tick,5000);
 setInterval(weather,900000);
-setInterval(alerts,30000);
+setInterval(alerts,60000);
+setInterval(power,600000);
+setInterval(renderPower,60000);
 </script>
 </body>
 </html>
