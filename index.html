@@ -58,6 +58,26 @@ body{background:#0e1a2b;color:#eef2f6;font-family:Roboto,Arial,sans-serif;font-s
 #snd{position:fixed;right:2vmin;bottom:2vmin;z-index:20;background:#4a5d73;color:#fff;padding:1.2vmin 2.4vmin;border-radius:2vmin;font-size:2.6vmin}
 #sndtest{display:none;position:fixed;left:2vmin;bottom:2vmin;z-index:20}
 #sndtest button{font-size:2.6vmin;margin-right:1vmin;padding:1vmin 1.6vmin}
+#note{text-align:center;color:#e8c872;font-size:3.6vmin;padding:1vmin}
+#cols{overflow:hidden}
+@media (orientation:landscape){
+#time{font-size:16vmin}
+#sun{margin-top:1vmin}
+#date{padding-bottom:.8vmin}
+.card{padding:1.8vmin 3vmin;margin:.8vmin 0}
+#wtemp{font-size:9vmin}
+#wsym{font-size:11vmin}
+#wdesc{font-size:3.6vmin}
+#wdet{margin-top:1vmin}
+.fc{padding:.7vmin 0}
+#atext{font-size:4.4vmin;margin:.5vmin 0}
+#ptext{font-size:3.4vmin;margin-bottom:.8vmin}
+#pbar{height:5.5vmin}
+#pbar .seg span{line-height:5.5vmin}
+#pscale{height:3vmin;font-size:2.4vmin}
+#plist{font-size:2.7vmin}
+#pupd{font-size:2.1vmin;margin-top:.3vmin}
+}
 </style>
 </head>
 <body>
@@ -94,6 +114,7 @@ body{background:#0e1a2b;color:#eef2f6;font-family:Roboto,Arial,sans-serif;font-s
     <div id="plist"></div>
     <div id="pupd"></div>
   </div>
+  <div id="note"></div>
 </div>
 <div id="snd">Торкніться екрана, щоб увімкнути звук</div>
 <div id="sndtest"><button onclick="initAudio();sound('alarm')">Тривога</button><button onclick="initAudio();sound('clear')">Відбій</button><button onclick="initAudio();sound('poweroff')">Світло вимк.</button><button onclick="initAudio();sound('poweron')">Світло увімк.</button></div>
@@ -101,12 +122,13 @@ body{background:#0e1a2b;color:#eef2f6;font-family:Roboto,Arial,sans-serif;font-s
 <script>
 // ===== НАЛАШТУВАННЯ =====
 var CFG = {
-  alertsUrl: "",                   // адреса вашого Cloudflare Worker (https://....workers.dev)
+  alertsUrl: "https://office-panel.tanyadaysh.workers.dev",                   // адреса вашого Cloudflare Worker (https://....workers.dev)
   scheduleUrl: "https://office-panel.tanyadaysh.workers.dev/schedule",                 // адреса Worker + "/schedule" ("" щоб сховати графік світла)
   sound: true,                     // звукові сповіщення (false = вимкнути)
   myPlace: "Дніпро",               // назва міста/району для окремого підсвічування ("" щоб вимкнути)
   regionName: "Дніпропетровська область",
-  lat: 48.4647, lon: 35.0462     // "" щоб сховати
+  lat: 48.4647, lon: 35.0462,
+  note: ""         // "" щоб сховати
 };
 // =========================
 
@@ -333,6 +355,8 @@ document.addEventListener("click",initAudio,false);
 document.addEventListener("touchend",initAudio,false);
 if(location.hash==="#test"){$("sndtest").style.display="block"}
 
+$("note").innerHTML=CFG.note;
+if(!CFG.note){$("note").style.display="none"}
 tick();weather();alerts();power();
 setInterval(tick,5000);
 setInterval(weather,900000);
