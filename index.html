@@ -70,7 +70,10 @@ body{background:#0e1a2b;color:#eef2f6;font-family:Roboto,Arial,sans-serif;font-s
 #wdesc{font-size:3.6vmin}
 #wdet{margin-top:1vmin}
 .fc{padding:.7vmin 0}
-#atext{font-size:4.4vmin;margin:.5vmin 0}
+#atext{font-size:4vmin;margin:.4vmin 0}
+#adetail{font-size:2.8vmin;line-height:1.25;margin:0 0 .6vmin}
+#aregion{font-size:2.6vmin}
+#aupd{font-size:2.4vmin}
 #ptext{font-size:3.4vmin;margin-bottom:.8vmin}
 #pbar{height:5.5vmin}
 #pbar .seg span{line-height:5.5vmin}
@@ -257,11 +260,11 @@ function alerts(){
     }
     prevAir=isAir;prevLvl=isAir?lvl:null;
     if(isAir){
-      var head="ПОВІТРЯНА ТРИВОГА — в укриття",det="";
-      if(lvl==="red"){head="ТРИВОГА: ЧЕРВОНИЙ РІВЕНЬ — в укриття";det="<b>Червоний рівень</b>: масована дронова, ракетна чи ракетно-дронова загроза<br>"}
-      else if(lvl==="yellow"){head="ТРИВОГА: ЖОВТИЙ РІВЕНЬ";det="<b>Жовтий рівень</b>: дронова небезпека<br>"}
-      det+=wide?"Тривога в усій області":"Тривога: "+CFG.regionName;
-      if(first){det+="<br>Початок: "+stamp(first)}
+      var head="ПОВІТРЯНА ТРИВОГА — В УКРИТТЯ",det="";
+      if(lvl==="red"){head="ЧЕРВОНИЙ РІВЕНЬ — В УКРИТТЯ";det="Масована дронова, ракетна чи ракетно-дронова загроза"}
+      else if(lvl==="yellow"){head="ЖОВТИЙ РІВЕНЬ ТРИВОГИ";det="Дронова небезпека"}
+      if(wide){det+=(det?"<br>":"")+"Тривога в усій області"}
+      if(first){det+=(det?"<br>":"")+"Початок: "+stamp(first)}
       if(!store()||!store().active){store({start:first?first.toISOString():new Date().toISOString(),active:true})}
       setAlert("on"+(lvl==="yellow"?" y":""),head,det,upd);
     }else{
