@@ -78,31 +78,41 @@ body{background:#0e1a2b;color:#eef2f6;font-family:Roboto,Arial,sans-serif;font-s
 #plist{font-size:2.7vmin}
 #pupd{font-size:2.1vmin;margin-top:.3vmin}
 }
+#cols{-webkit-flex:1;flex:1;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;min-height:0;overflow:hidden}
+.row{-webkit-flex:1 1 0;flex:1 1 0;display:-webkit-flex;display:flex;-webkit-flex-direction:row;flex-direction:row;min-height:0}
+.row>.card{-webkit-flex:1 1 0;flex:1 1 0;min-width:0;margin:.8vmin;box-sizing:border-box;display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-justify-content:center;justify-content:center}
+@media (orientation:portrait){.row{-webkit-flex-direction:column;flex-direction:column}.row>.card{margin:1vmin 0}}
+#clockbox{padding:1.8vmin 3vmin;text-align:center}
+#date{font-size:3.4vmin;color:#aab7c4;padding:0;margin:0 0 .6vmin;text-align:center}
+#sun{text-align:center}
+#sun span{margin:0 1.5vmin}
+#alert.on.y{background:#b9770e}
+#alert b{font-weight:bold}
 </style>
 </head>
 <body>
 <div id="wrap">
-  <div id="date"></div>
   <div id="cols">
-    <div class="col">
-      <div id="clockbox">
+    <div class="row">
+      <div id="clockbox" class="card">
+        <div id="date"></div>
         <div id="time">--:--</div>
         <div id="sun"></div>
       </div>
-      <div id="alert" class="card">
-        <div id="aregion"></div>
-        <div id="atext">Перевірка тривоги…</div>
-        <div id="adetail"></div>
-        <div id="aupd"></div>
-      </div>
-    </div>
-    <div class="col">
       <div id="wcard" class="card">
         <div id="wtop">
           <div><div id="wtemp">--</div><div id="wdesc">Погода…</div></div>
           <div id="wsym"></div>
         </div>
         <div id="wdet"></div>
+      </div>
+    </div>
+    <div class="row">
+      <div id="alert" class="card">
+        <div id="aregion"></div>
+        <div id="atext">Перевірка тривоги…</div>
+        <div id="adetail"></div>
+        <div id="aupd"></div>
       </div>
       <div id="fc" class="card"></div>
     </div>
@@ -125,8 +135,8 @@ var CFG = {
   alertsUrl: "https://office-panel.tanyadaysh.workers.dev",                   // адреса вашого Cloudflare Worker (https://....workers.dev)
   scheduleUrl: "https://office-panel.tanyadaysh.workers.dev/schedule",                 // адреса Worker + "/schedule" ("" щоб сховати графік світла)
   sound: true,                     // звукові сповіщення (false = вимкнути)
-  myPlace: "Дніпро",               // назва міста/району для окремого підсвічування ("" щоб вимкнути)
-  regionName: "Дніпропетровська область",
+  watch: ["Дніпровський район","м. Дніпро"],   // за якими назвами з API стежити (+ завжди тривога на всю область)
+  regionName: "Дніпровський район",
   lat: 48.4647, lon: 35.0462,
   note: ""         // "" щоб сховати
 };
@@ -213,6 +223,12 @@ function setAlert(cls,text,detail,upd){
   $("adetail").innerHTML=detail||"";
   $("aupd").innerHTML=upd||"";
 }
+function watched(t){
+  var i;
+  if(!t)return false;
+  for(i=0;i<CFG.watch.length;i++){if(t.indexOf(CFG.watch[i])>-1)return true}
+  return false;
+}
 function alerts(){
   $("aregion").innerHTML=CFG.regionName;
   if(!CFG.alertsUrl){setAlert("","Тривога: не підключено джерело даних","","");return}
@@ -221,37 +237,45 @@ function alerts(){
     var j;
     try{j=JSON.parse(txt)}catch(e){setAlert("","Невідома відповідь сервісу","","");return}
     if(j.error||!j.alerts){setAlert("","Сервіс тривог не відповів","","");return}
-    var upd="оновлено о "+hhmm(new Date()),air=[],other=[],i,a;
+    var upd="оновлено о "+hhmm(new Date()),air=[],other=[],rel=[],far=[],wide=false,lvl=null,first=null,i,a,t;
     for(i=0;i<j.alerts.length;i++){a=j.alerts[i];if(a.type==="air_raid"){air.push(a)}else if(OTHER[a.type]){other.push(OTHER[a.type])}}
-    var isAir=air.length>0;
-    if(prevAir!==null&&isAir!==prevAir){sound(isAir?"alarm":"clear")}
-    prevAir=isAir;
-    if(air.length){
-      var wide=false,names=[],mine=false,first=null,t;
-      for(i=0;i<air.length;i++){
-        a=air[i];
-        if(a.loc==="oblast"){wide=true}else{names.push(a.title)}
-        if(CFG.myPlace&&a.title&&a.title.indexOf(CFG.myPlace)>-1){mine=true}
-        t=new Date(a.started);if(!isNaN(t.getTime())&&(!first||t<first)){first=t}
-      }
-      var det="Рівень: ";
-      if(wide){det+="уся область"}
-      else{det+=names.slice(0,3).join(", ")+(names.length>3?" та ще "+(names.length-3):"")}
-      if(mine&&!wide){det+="<br><b>У зоні тривоги: "+CFG.myPlace+"</b>"}
+    for(i=0;i<air.length;i++){
+      a=air[i];
+      if(a.loc==="oblast"){wide=true;rel.push(a)}
+      else if(watched(a.title)){rel.push(a)}
+      else{far.push(a.title)}
+    }
+    for(i=0;i<rel.length;i++){
+      a=rel[i];
+      if(a.level==="red"){lvl="red"}else if(a.level==="yellow"&&lvl!=="red"){lvl="yellow"}
+      t=new Date(a.started);if(!isNaN(t.getTime())&&(!first||t<first)){first=t}
+    }
+    var isAir=rel.length>0;
+    if(prevAir!==null){
+      if(isAir!==prevAir){sound(isAir?(lvl==="yellow"?"alarmy":"alarm"):"clear")}
+      else if(isAir&&lvl==="red"&&prevLvl!=="red"){sound("alarm")}
+    }
+    prevAir=isAir;prevLvl=isAir?lvl:null;
+    if(isAir){
+      var head="ПОВІТРЯНА ТРИВОГА — в укриття",det="";
+      if(lvl==="red"){head="ТРИВОГА: ЧЕРВОНИЙ РІВЕНЬ — в укриття";det="<b>Червоний рівень</b>: масована дронова, ракетна чи ракетно-дронова загроза<br>"}
+      else if(lvl==="yellow"){head="ТРИВОГА: ЖОВТИЙ РІВЕНЬ";det="<b>Жовтий рівень</b>: дронова небезпека<br>"}
+      det+=wide?"Тривога в усій області":"Тривога: "+CFG.regionName;
       if(first){det+="<br>Початок: "+stamp(first)}
       if(!store()||!store().active){store({start:first?first.toISOString():new Date().toISOString(),active:true})}
-      setAlert("on","ПОВІТРЯНА ТРИВОГА — в укриття",det,upd);
+      setAlert("on"+(lvl==="yellow"?" y":""),head,det,upd);
     }else{
       var last=store(),prev="";
       if(last&&last.active){last={start:last.start,end:new Date().toISOString(),active:false};store(last)}
       if(last&&last.end){prev="Остання тривога: "+stamp(new Date(last.start))+" – "+stamp(new Date(last.end))}
+      if(far.length){prev+=(prev?"<br>":"")+"Тривога в інших районах: "+far.slice(0,3).join(", ")+(far.length>3?" та ще "+(far.length-3):"")}
       if(other.length){prev+=(prev?"<br>":"")+"Є загроза: "+other.join(", ")}
       setAlert("off","Тривоги немає",prev,upd);
     }
   });
 }
 
-var powerData=null,prevAir=null,prevOff=null;
+var powerData=null,prevAir=null,prevLvl=null,prevOff=null;
 function mm(n){n=((n%1440)+1440)%1440;return two(Math.floor(n/60))+":"+two(n%60)}
 function tm(n){return n>=1440?"24:00":mm(n)}
 function mergeDef(list){
@@ -303,7 +327,7 @@ function renderPower(){
   var sc="",h;
   for(h=0;h<=24;h+=3){sc+="<span style='left:"+(h*100/24)+"%"+(h===0?";-webkit-transform:none;transform:none":"")+(h===24?";-webkit-transform:translateX(-100%);transform:translateX(-100%)":"")+"'>"+h+"</span>"}
   $("pscale").innerHTML=sc;
-  $("plist").innerHTML="<b>Сьогодні без світла:</b> "+(dT.length?listTxt(dT):"відключень немає")+"<br><b>Завтра:</b> "+(tomKnown?(dM.length?listTxt(dM):"відключень немає"):"графік ще не опубліковано");
+  $("plist").innerHTML="<b>Сьогодні без світла:</b> "+(dT.length?listTxt(dT):"відключень немає")+(tomKnown?"<br><b>Завтра:</b> "+(dM.length?listTxt(dM):"відключень немає"):"");
   showBar(true);
   var u="",up=d.updated?new Date(d.updated):null;
   if(up&&!isNaN(up.getTime())){
@@ -346,6 +370,7 @@ function sound(kind){
   if(!CFG.sound||!soundOn)return;
   var i;
   if(kind==="alarm"){for(i=0;i<4;i++){beep(880,i,0.45,0.8,"square");beep(660,i+0.5,0.45,0.8,"square")}}
+  else if(kind==="alarmy"){for(i=0;i<2;i++){beep(740,i*1.2,0.35,0.6,"square");beep(740,i*1.2+0.5,0.35,0.6,"square")}}
   else if(kind==="clear"){beep(523,0,0.3,0.6);beep(659,0.35,0.3,0.6);beep(784,0.7,0.6,0.6)}
   else if(kind==="poweroff"){beep(600,0,0.35,0.7,"triangle");beep(400,0.45,0.6,0.7,"triangle")}
   else if(kind==="poweron"){beep(400,0,0.35,0.7,"triangle");beep(600,0.45,0.6,0.7,"triangle")}
@@ -355,13 +380,23 @@ document.addEventListener("click",initAudio,false);
 document.addEventListener("touchend",initAudio,false);
 if(location.hash==="#test"){$("sndtest").style.display="block"}
 
+var baseline=null;
+function selfCheck(){
+  if(location.protocol.indexOf("http")!==0)return;
+  getJSON(location.pathname+"?v="+new Date().getTime(),{},function(err,txt){
+    if(err||!txt)return;
+    if(baseline===null){baseline=txt;return}
+    if(txt!==baseline){location.reload()}
+  });
+}
 $("note").innerHTML=CFG.note;
 if(!CFG.note){$("note").style.display="none"}
-tick();weather();alerts();power();
+tick();weather();alerts();power();selfCheck();
 setInterval(tick,5000);
 setInterval(weather,900000);
 setInterval(alerts,60000);
 setInterval(power,600000);
+setInterval(selfCheck,1800000);
 setInterval(renderPower,15000);
 </script>
 </body>
